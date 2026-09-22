@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CareNear</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background: #f8fafc; color: #1e293b; min-height: 100vh; display: flex; flex-direction: column; }
+        
+        header { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        header h1 { font-size: 1.25rem; font-weight: 700; color: #0f172a; }
+        .gps-badge { background: #f1f5f9; border: 1px solid #e2e8f0; padding: 0.35rem 0.75rem; border-radius: 6px; font-size: 0.8rem; color: #64748b; font-weight: 500; }
+
+        .main-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; padding: 1.5rem 2rem; max-width: 1400px; margin: 0 auto; width: 100%; }
+        .column { display: flex; flex-direction: column; gap: 1.5rem; }
+
+        .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.02); }
+        .card-title { font-size: 0.95rem; font-weight: 600; color: #1e293b; margin-bottom: 0.75rem; }
+        
+        textarea { width: 100%; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; font-size: 0.9rem; color: #334155; resize: vertical; min-height: 90px; outline: none; background: #fdfdfd; }
+        textarea:focus { border-color: #2563eb; }
+
+        .radius-selector { margin-top: 1rem; }
+        .radius-selector label { font-size: 0.85rem; color: #64748b; font-weight: 500; margin-bottom: 0.5rem; display: block; }
+        .radio-group { display: flex; gap: 1.5rem; background: #f8fafc; border: 1px solid #e2e8f0; padding: 0.75rem 1rem; border-radius: 8px; }
+        .radio-item { display: flex; align-items: center; justify-content: space-between; width: 100%; cursor: pointer; font-size: 0.85rem; font-weight: 600; color: #334155; }
+
+        .btn-submit { width: 100%; margin-top: 1rem; background: #2563eb; color: #ffffff; border: none; padding: 0.85rem; border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer; transition: background 0.2s; }
+        .btn-submit:hover { background: #1d4ed8; }
+
+        .alert-banner { background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 0.85rem 1rem; border-radius: 8px; font-size: 0.85rem; font-weight: 600; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+
+        .badge-list { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
+        .badge { background: #f1f5f9; color: #475569; padding: 0.35rem 0.65rem; border-radius: 6px; font-size: 0.75rem; font-weight: 500; }
+
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem; }
+        .info-box label { font-size: 0.75rem; color: #94a3b8; display: block; font-weight: 500; }
+        .info-box span { font-size: 0.9rem; font-weight: 700; color: #1e293b; }
+        .info-box span.blue-text { color: #2563eb; }
+
+        .detail-block { margin-bottom: 1rem; }
+        .detail-block label { font-size: 0.8rem; color: #94a3b8; display: block; margin-bottom: 0.25rem; font-weight: 500; }
+        .detail-block p { font-size: 0.85rem; color: #475569; line-height: 1.4; }
+
+        .map-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+        .map-header span { font-size: 0.8rem; color: #94a3b8; }
+        #map { width: 100%; height: 320px; border-radius: 8px; border: 1px solid #e2e8f0; }
+
+        .hospital-list { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.5rem; }
+        .hospital-item { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.85rem 1rem; display: flex; justify-content: space-between; align-items: flex-start; }
+        .hospital-info h4 { font-size: 0.85rem; font-weight: 700; color: #1e293b; }
+        .hospital-info p { font-size: 0.75rem; color: #94a3b8; margin-top: 0.15rem; }
+        .hospital-info span { font-size: 0.8rem; font-weight: 700; color: #2563eb; display: block; margin-top: 0.35rem; }
+        .directions-link { font-size: 0.8rem; font-weight: 600; color: #2563eb; text-decoration: none; cursor: pointer; }
+        .directions-link:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>CareNear</h1>
+        <div class="gps-badge" id="gps-display">GPS: Locating...</div>
+    </header>
+
+    <div class="main-layout">
+        <!-- Left Column: Input and Symptom Analysis -->
+        <div class="column">
+            <div class="card">
+                <div class="card-title">Describe Symptoms</div>
+                <textarea id="symptoms">chest pain</textarea>
+
+                <div class="radius-selector">
+                    <label>Search Radius:</label>
+                    <div class="radio-group">
+                        <label class="radio-item">5 KM <input type="radio" name="radius" value="5"></label>
+                        <label class="radio-item">10 KM <input type="radio" name="radius" value="10" checked></label>
+                    </div>
+                </div>
+
+                <button class="btn-submit" id="analyze-btn">Analyze & Search Facilities</button>
+            </div>
+
+            <div class="card" id="analysis-card" style="display: none;">
+                <div class="alert-banner" id="alert-banner">
+                    🚨 Emergency Alert: High urgency detected! Call emergency transport immediately.
+                </div>
+
+                <div class="card-title" style="font-size: 0.8rem; color: #94a3b8;">Matched Medical Terms:</div>
+                <div class="badge-list" id="terms-badges"></div>
+
+                <div class="info-grid">
+                    <div class="info-box">
+                        <label>Department</label>
+                        <span id="res-dept">Cardiology</span>
+                    </div>
+                    <div class="info-box">
+                        <label>Specialist</label>
+                        <span class="blue-text" id="res-spec">Cardiologist</span>
+                    </div>
+                </div>
+
+                <div class="detail-block">
+                    <label>Summary:</label>
+                    <p id="res-summary"></p>
+                </div>
+
+                <div class="detail-block">
+                    <label>First Aid:</label>
+                    <p id="res-firstaid"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Map and Nearby Facilities -->
+        <div class="column">
+            <div class="card">
+                <div class="map-header">
+                    <div class="card-title" style="margin: 0;">OpenStreetMap View</div>
+                    <span id="facilities-count">0 Facilities Found</span>
+                </div>
+                <div id="map"></div>
+            </div>
+
+            <div class="card" id="facilities-card" style="display: none;">
+                <div class="card-title">Nearby Facilities</div>
+                <div class="hospital-list" id="hospital-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
